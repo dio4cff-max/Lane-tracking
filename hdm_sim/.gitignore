@@ -1,0 +1,12 @@
+# run outputs are not committed, except the scripts, parameter files and per-world
+# results (runs.csv) behind the paper
+runs/*
+!runs/*.sh
+!runs/robots_rust/
+!runs/ablation/
+!runs/curb_tol/
+!runs/cmaes/
+!runs/rl_turn/
+!runs/dr5/
+!runs/dr6/
+!runs/mount_rust/

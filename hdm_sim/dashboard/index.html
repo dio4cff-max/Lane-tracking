@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tuning Monitor</title>
+<style>
+  :root {
+    --bg: #f6f7f5; --panel: #ffffff; --ink: #1c2328; --muted: #67707a; --line: #dfe3e1;
+    --green: #2b7848; --orange: #d0802a; --red: #c2402f; --blue: #1d63a8; --grey: #9aa1a8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #14181b; --panel: #1d2226; --ink: #e8ecee; --muted: #9aa3ab; --line: #2e353a;
+      --green: #4fb37a; --orange: #e6a24f; --red: #e2675a; --blue: #6aa8e8; --grey: #6b737a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 "Noto Sans Thai", system-ui, sans-serif; }
+  header { padding: 14px 18px 6px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; }
+  h1 { font-size: 18px; margin: 0; }
+  .muted { color: var(--muted); }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; padding: 8px 16px 20px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+  h2 { font-size: 15px; margin: 0 0 8px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 10px; }
+  .kpi { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  .kpi b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .kpi span { color: var(--muted); font-size: 12px; }
+  .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin: 4px 0 10px; }
+  .bar i { display: block; height: 100%; background: var(--blue); }
+  svg { width: 100%; height: auto; display: block; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  td, th { padding: 3px 6px; border-bottom: 1px solid var(--line); text-align: right; }
+  td:first-child, th:first-child { text-align: left; }
+  .up { color: var(--green); } .down { color: var(--red); }
+  pre { margin: 0; max-height: 220px; overflow: auto; font-size: 12px; background: var(--bg); padding: 8px; border-radius: 6px; white-space: pre-wrap; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin: 2px 0 6px; flex-wrap: wrap; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+  @media (max-width: 480px) { main { grid-template-columns: 1fr; padding: 8px 16px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>CMA-ES + RL · หุ่นขนาดกลาง · เส้นทาง รพ.</h1>
+  <span class="muted" id="stamp">กำลังโหลด…</span>
+</header>
+<main>
+  <section>
+    <h2>CMA-ES: จูนพารามิเตอร์ 13 ตัว (ชุดฝึก 24 โลก)</h2>
+    <div class="kpis">
+      <div class="kpi"><b id="c-n">–</b><span>ตัวเลือกที่ทำแล้ว / 65</span></div>
+      <div class="kpi"><b id="c-best">–</b><span>สำเร็จสูงสุด (ชุดฝึก)</span></div>
+      <div class="kpi"><b id="c-def">–</b><span>ค่าเดิม (ชุดฝึก)</span></div>
+      <div class="kpi"><b id="c-eta">–</b><span>คาดว่าเสร็จ</span></div>
+    </div>
+    <div class="bar"><i id="c-bar" style="width:0"></i></div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--blue)"></i>คะแนนแต่ละตัวเลือก</span>
+      <span><i class="dot" style="background:var(--green)"></i>ดีที่สุดสะสม</span>
+      <span><i class="dot" style="background:var(--red)"></i>มีการชน</span>
+      <span>— เส้นประ = ค่าเดิม</span>
+    </div>
+    <svg id="c-chart" viewBox="0 0 600 240" role="img" aria-label="คะแนน CMA-ES ต่อการประเมิน"></svg>
+    <h2 style="margin-top:12px">ตัวเลือกที่ดีที่สุดตอนนี้ เทียบค่าเดิม</h2>
+    <table id="c-params"><thead><tr><th>พารามิเตอร์</th><th>ค่าเดิม</th><th>ดีสุด</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section>
+    <h2>RL: ตัดสินใจทางเลี้ยว (เลียนแบบกฎ → PPO)</h2>
+    <div class="kpis">
+      <div class="kpi"><b id="r-stage">–</b><span>ขั้นตอน</span></div>
+      <div class="kpi"><b id="r-iter">–</b><span>รอบ PPO / 25</span></div>
+      <div class="kpi"><b id="r-bc">–</b><span>เลียนแบบกฎ (ชุดทดสอบ 60)</span></div>
+      <div class="kpi"><b id="r-final">–</b><span>RL สุดท้าย (ชุดทดสอบ 60)</span></div>
+    </div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--green)"></i>สำเร็จในรอบฝึก (%)</span>
+      <span><i class="dot" style="background:var(--orange)"></i>รางวัลเฉลี่ย</span>
+    </div>
+    <svg id="r-chart" viewBox="0 0 600 220" role="img" aria-label="ผล PPO ต่อรอบฝึก"></svg>
+    <h2 style="margin-top:12px">บันทึกล่าสุด</h2>
+    <pre id="r-log">–</pre>
+  </section>
+</main>
+<script>
+const REFRESH = 10000, TOTAL = 65;
+const DEF_KEYS = null;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+async function text(url) {
+  try { const r = await fetch(url + "?t=" + Date.now(), { cache: "no-store" }); return r.ok ? await r.text() : ""; }
+  catch { return ""; }
+}
+async function lastModified(url) {
+  try { const r = await fetch(url, { method: "HEAD", cache: "no-store" }); const v = r.headers.get("Last-Modified"); return v ? new Date(v) : null; }
+  catch { return null; }
+}
+function parseCsv(t) {
+  const lines = t.trim().split("\n").filter(Boolean);
+  if (lines.length < 2) return [];
+  const h = lines[0].split(",");
+  return lines.slice(1).map(l => { const v = l.split(","); const o = {}; h.forEach((k, i) => o[k] = v[i]); return o; });
+}
+function el(tag, attrs, parent) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  parent.appendChild(e); return e;
+}
+function axes(svg, W, H, P, x0, x1, y0, y1, ylabel, xlabel) {
+  svg.innerHTML = "";
+  const X = v => P + (v - x0) / Math.max(x1 - x0, 1e-9) * (W - 2 * P);
+  const Y = v => H - P + 4 - (v - y0) / Math.max(y1 - y0, 1e-9) * (H - 2 * P);
+  const g = css("--line"), m = css("--muted");
+  for (let i = 0; i <= 4; i++) {
+    const v = y0 + (y1 - y0) * i / 4, y = Y(v);
+    el("line", { x1: P, x2: W - P / 2, y1: y, y2: y, stroke: g }, svg);
+    el("text", { x: P - 6, y: y + 4, "text-anchor": "end", "font-size": 11, fill: m }, svg).textContent = v.toFixed(Math.abs(y1 - y0) < 3 ? 2 : 0);
+  }
+  el("text", { x: W / 2, y: H - 2, "text-anchor": "middle", "font-size": 11, fill: m }, svg).textContent = xlabel;
+  el("text", { x: 10, y: 14, "font-size": 11, fill: m }, svg).textContent = ylabel;
+  return [X, Y];
+}
+
+async function cmaes() {
+  const rows = parseCsv(await text("../runs/cmaes/log.csv"));
+  const n = rows.length;
+  document.getElementById("c-n").textContent = n;
+  document.getElementById("c-bar").style.width = Math.min(100, 100 * n / TOTAL) + "%";
+  if (!n) return;
+  const def = rows[0];
+  let best = rows[0];
+  rows.forEach(r => { if (+r.score > +best.score) best = r; });
+  document.getElementById("c-best").textContent = `${best.ok}/${best.runs}  (#${best.eval})`;
+  document.getElementById("c-def").textContent = `${def.ok}/${def.runs}`;
+  // ETA from the completion times of the first and last evaluation
+  const pad = i => String(i).padStart(3, "0");
+  const t0 = await lastModified(`../runs/cmaes/evals/e${pad(0)}/runs.csv`);
+  const t1 = await lastModified(`../runs/cmaes/evals/e${pad(n - 1)}/runs.csv`);
+  if (t0 && t1 && n > 1) {
+    const per = (t1 - t0) / (n - 1);
+    const eta = new Date(t1.getTime() + per * (TOTAL - n));
+    document.getElementById("c-eta").textContent = n >= TOTAL ? "เสร็จแล้ว" : eta.toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
+  }
+  // chart
+  const svg = document.getElementById("c-chart"), W = 600, H = 240, P = 36;
+  const ys = rows.map(r => +r.score);
+  const lo = Math.min(0, ...ys), hi = Math.max(1.5, ...ys);
+  const [X, Y] = axes(svg, W, H, P, 0, Math.max(TOTAL - 1, n), lo, hi, "คะแนน", "ลำดับการประเมิน (รุ่นละ 8)");
+  for (let g = 0; g <= 8; g++) {
+    const x = X(1 + 8 * g) - 2;
+    el("line", { x1: x, x2: x, y1: P - 6, y2: H - P + 4, stroke: css("--line"), "stroke-dasharray": "2 3" }, svg);
+  }
+  el("line", { x1: P, x2: W - P / 2, y1: Y(+def.score), y2: Y(+def.score), stroke: css("--muted"), "stroke-dasharray": "5 4" }, svg);
+  let bs = -1e9, pts = [];
+  rows.forEach((r, i) => { bs = Math.max(bs, +r.score); pts.push(`${X(i)},${Y(bs)}`); });
+  el("polyline", { points: pts.join(" "), fill: "none", stroke: css("--green"), "stroke-width": 2.5 }, svg);
+  rows.forEach((r, i) => {
+    const c = +r.collisions > 0 ? css("--red") : css("--blue");
+    const d = el("circle", { cx: X(i), cy: Y(+r.score), r: 4, fill: c, opacity: 0.85 }, svg);
+    el("title", {}, d).textContent = `#${r.eval} รุ่น ${r.gen}: คะแนน ${(+r.score).toFixed(3)}, สำเร็จ ${r.ok}/${r.runs}, ชน ${r.collisions}`;
+  });
+  // params table
+  const tb = document.querySelector("#c-params tbody");
+  tb.innerHTML = "";
+  Object.keys(def).filter(k => k.includes(".")).forEach(k => {
+    const a = +def[k], b = +best[k];
+    const tr = document.createElement("tr");
+    const cls = Math.abs(b - a) / (Math.abs(a) + 1e-9) > 0.1 ? (b > a ? "up" : "down") : "";
+    tr.innerHTML = `<td>${k}</td><td>${a.toFixed(3)}</td><td class="${cls}">${b.toFixed(3)}</td>`;
+    tb.appendChild(tr);
+  });
+}
+
+async function rl() {
+  const log = await text("../runs/rl_turn/progress.log");
+  const lines = log.trim().split("\n").filter(Boolean);
+  document.getElementById("r-log").textContent = lines.slice(-14).join("\n") || "รอ CMA-ES เสร็จก่อน (เริ่มอัตโนมัติ)";
+  let stage = "รอ CMA-ES";
+  if (/params:/.test(log)) stage = "เลียนแบบกฎ";
+  if (/greedy policy on seed 1/.test(log)) stage = "PPO";
+  if (/ALL DONE/.test(log)) stage = "เสร็จแล้ว";
+  document.getElementById("r-stage").textContent = stage;
+  const ev = lines.filter(l => l.startsWith("greedy policy on seed 1"));
+  const pick = l => (l.match(/(\d+)\/(\d+) ok/) || []).slice(1).join("/");
+  if (ev[0]) document.getElementById("r-bc").textContent = pick(ev[0]);
+  if (ev[1]) document.getElementById("r-final").textContent = pick(ev[1]);
+  const pp = (await text("../runs/rl_turn/ppo_log.csv")).trim().split("\n").filter(Boolean).map(l => l.split(",").map(Number));
+  document.getElementById("r-iter").textContent = pp.length;
+  const svg = document.getElementById("r-chart"), W = 600, H = 220, P = 36;
+  const [X, Y] = axes(svg, W, H, P, 0, 24, 0, 100, "%", "รอบ PPO");
+  if (!pp.length) return;
+  const succ = pp.map(r => 100 * r[1] / Math.max(r[2], 1));
+  const rew = pp.map(r => 50 + 50 * r[4]);           // mean reward −1…1 drawn on 0…100
+  el("polyline", { points: succ.map((v, i) => `${X(i)},${Y(v)}`).join(" "), fill: "none", stroke: css("--green"), "stroke-width": 2.5 }, svg);
+  el("polyline", { points: rew.map((v, i) => `${X(i)},${Y(v)}`).join(" "), fill: "none", stroke: css("--orange"), "stroke-width": 2, "stroke-dasharray": "5 3" }, svg);
+  succ.forEach((v, i) => { const c = el("circle", { cx: X(i), cy: Y(v), r: 3.5, fill: css("--green") }, svg); el("title", {}, c).textContent = `รอบ ${pp[i][0]}: สำเร็จ ${pp[i][1]}/${pp[i][2]}, รางวัลเฉลี่ย ${pp[i][4]}`; });
+}
+
+async function tick() {
+  await Promise.all([cmaes(), rl()]);
+  document.getElementById("stamp").textContent = "อัปเดตล่าสุด " + new Date().toLocaleTimeString("th-TH") + " · รีเฟรชทุก 10 วินาที";
+}
+tick();
+setInterval(tick, REFRESH);
+</script>
+</body>
+</html>

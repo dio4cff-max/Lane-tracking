@@ -1,0 +1,9 @@
+target/
+target_*/
+__pycache__/
+*.pyc
+# site videos and frames from the hospital stay local, never commit them
+*.MOV
+*.mov
+*.mp4
+data/

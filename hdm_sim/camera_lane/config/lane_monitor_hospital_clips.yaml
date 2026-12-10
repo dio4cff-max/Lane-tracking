@@ -1,0 +1,5 @@
+# Hospital clips (pushed cart, no odometry): a held line does not move with the cart, so paint
+# is held only 5 frames (1 s at 5 fps) instead of the robot's 15. Otherwise as on the robot.
+expect_left: solid
+expect_right: dashed
+paint: {max_x: 4.0, min_run: 0.5, max_age: 5}

@@ -1,0 +1,19 @@
+[package]
+name = "hdm_core"
+description = "Human-like lane keeping from 3D LiDAR: perception + decision layer, no ROS dependency"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
+
+[features]
+# `std` is on for the robot (Pi), the simulator and the tests. Without it the crate is
+# `no_std` + `alloc`, so the same code runs on a microcontroller (see ../hdm_esp32).
+default = ["std"]
+std = ["serde/std"]
+
+[dev-dependencies]
+serde_json = "1"
+serde_yaml = "0.9"

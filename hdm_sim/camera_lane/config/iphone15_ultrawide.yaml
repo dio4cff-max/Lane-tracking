@@ -1,0 +1,14 @@
+# iPhone 15, 0.5x Ultra Wide lens, 1080p landscape, Enhanced Stabilisation off, HDR video off.
+# hfov_deg is an estimate (13 mm equivalent on a 16:9 crop, about 104-108 deg before stabilisation
+# crop): replace it with a calibration (calibrate_camera.py) by uncommenting `calibration`.
+image_width: 1920
+image_height: 1080
+hfov_deg: 104.0
+# calibration: iphone15_calib.yaml
+height: 0.63       # measured 2026-12-07 on the hospital clip cart: lens centre above the floor (m)
+pitch_deg: 15.0    # downward tilt; with auto_pitch only the start value (estimated from the walkway edges / yellow line)
+auto_pitch: true   # estimate the tilt from the image (vanishing direction of walkway edges and painted line)
+roll_deg: 0.0      # sideways tilt, right side down positive; keep the phone level
+cam_x: 0.30        # lens ahead of the robot's base centre; for a cart clip, any value (only shifts range marks)
+frame_x: 0.2
+frame_z: 0.45

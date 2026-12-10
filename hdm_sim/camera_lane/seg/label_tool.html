@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>ติดป้ายทางเดิน (walkway labels)</title>
+<style>
+  :root { --bg:#16181c; --panel:#20242a; --line:#343a42; --text:#e8eaed; --muted:#9aa0a6; --acc:#4c8dff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, "Noto Sans Thai", sans-serif; display:flex; height:100vh; overflow:hidden; }
+  #side { width:230px; background:var(--panel); border-right:1px solid var(--line); display:flex; flex-direction:column; }
+  #side h1 { font-size:15px; margin:12px 12px 4px; }
+  #prog { margin:0 12px 8px; color:var(--muted); font-size:12px; }
+  #bar { height:6px; margin:0 12px 10px; background:#333; border-radius:3px; overflow:hidden; }
+  #bar div { height:100%; background:#3ecf8e; width:0; }
+  #list { overflow-y:auto; flex:1; }
+  .it { padding:5px 12px; cursor:pointer; font-size:12px; display:flex; justify-content:space-between; gap:6px; }
+  .it:hover { background:#2a2f36; } .it.cur { background:#2d3d5c; }
+  .tag { font-size:10px; padding:0 5px; border-radius:3px; background:#444; }
+  .tag.test { background:#7a4a12; } .ok { color:#3ecf8e; }
+  #main { flex:1; display:flex; flex-direction:column; min-width:0; }
+  #tools { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px 10px; background:var(--panel); border-bottom:1px solid var(--line); }
+  button { background:#2b3038; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 10px; cursor:pointer; font:inherit; }
+  button.on { outline:2px solid var(--acc); background:#26344d; }
+  button.c1.on { outline-color:#4c8dff; } button.c2.on { outline-color:#ffb020; } button.c0.on { outline-color:#ff5c5c; }
+  .sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:middle; }
+  .sep { width:1px; height:24px; background:var(--line); margin:0 4px; }
+  label { color:var(--muted); font-size:12px; }
+  #wrap { flex:1; display:flex; align-items:center; justify-content:center; overflow:hidden; position:relative; }
+  canvas { image-rendering:pixelated; cursor:crosshair; }
+  #help { padding:6px 10px; color:var(--muted); font-size:12px; border-top:1px solid var(--line); background:var(--panel); }
+  #msg { margin-left:auto; color:var(--muted); font-size:12px; }
+  kbd { background:#333; border-radius:3px; padding:0 4px; font-size:11px; }
+</style>
+</head>
+<body>
+<div id="side">
+  <h1>ติดป้ายทางเดิน</h1>
+  <div id="prog"></div>
+  <div id="bar"><div></div></div>
+  <div id="list"></div>
+</div>
+<div id="main">
+  <div id="tools">
+    <button class="c1" data-c="1"><span class="sw" style="background:#4c8dff"></span>ทางเดิน <kbd>1</kbd></button>
+    <button class="c2" data-c="2"><span class="sw" style="background:#ffb020"></span>เส้นเหลือง <kbd>2</kbd></button>
+    <button class="c0" data-c="0"><span class="sw" style="background:#ff5c5c"></span>ไม่ใช่ทางเดิน <kbd>3</kbd></button>
+    <span class="sep"></span>
+    <button id="tBrush" class="on">แปรง <kbd>B</kbd></button>
+    <button id="tPoly">รูปหลายเหลี่ยม <kbd>P</kbd></button>
+    <label>ขนาดแปรง <input id="size" type="range" min="2" max="80" value="18"></label>
+    <label>ความทึบ <input id="alpha" type="range" min="0" max="90" value="45"></label>
+    <span class="sep"></span>
+    <button id="undo">ย้อน <kbd>Ctrl+Z</kbd></button>
+    <button id="revert">กลับไปใช้ป้ายเดิม</button>
+    <button id="prev">◀ <kbd>A</kbd></button>
+    <button id="save">บันทึก <kbd>S</kbd></button>
+    <button id="next">บันทึกแล้วไปต่อ ▶ <kbd>D</kbd></button>
+    <span id="msg"></span>
+  </div>
+  <div id="wrap"><canvas id="cv"></canvas></div>
+  <div id="help">
+    ระบายเฉพาะจุดที่ผิด: <b>ทางเดิน</b> = พื้นที่รถวิ่งได้ทั้งหมดรวมเงาและแดด (เส้นเหลืองก็เป็นทางเดิน แต่ระบายเป็นเส้นเหลือง) ·
+    <b>ไม่ใช่ทางเดิน</b> = หญ้า ถนน ขอบปูน เสา คน รถ ฟ้า ·
+    รูปหลายเหลี่ยม: คลิกทีละจุด <kbd>Enter</kbd>/ดับเบิลคลิก = เติม, <kbd>Esc</kbd> ยกเลิก, <kbd>Backspace</kbd> ลบจุดล่าสุด ·
+    <kbd>[</kbd> <kbd>]</kbd> ขนาดแปรง · กด <kbd>H</kbd> ค้างเพื่อดูภาพจริง
+  </div>
+</div>
+<script>
+const W = 640, H = 360;
+const COL = { 0: [255, 92, 92], 1: [76, 141, 255], 2: [255, 176, 32] };
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+let list = [], cur = -1, img = new Image(), lab = null, undo = [], dirty = false;
+let cls = 1, tool = "brush", poly = [], drawing = false, hide = false, scale = 2, last = null;
+
+async function inflate(b64) {
+  const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const s = new Blob([bin]).stream().pipeThrough(new DecompressionStream("deflate"));
+  return new Uint8Array(await new Response(s).arrayBuffer());
+}
+async function deflate(u8) {
+  const s = new Blob([u8]).stream().pipeThrough(new CompressionStream("deflate"));
+  const b = new Uint8Array(await new Response(s).arrayBuffer());
+  let str = ""; for (let i = 0; i < b.length; i += 0x8000) str += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return btoa(str);
+}
+function msg(t) { document.getElementById("msg").textContent = t; }
+
+function fit() {
+  const r = document.getElementById("wrap").getBoundingClientRect();
+  scale = Math.max(1, Math.min((r.width - 16) / W, (r.height - 16) / H));
+  cv.width = Math.round(W * scale); cv.height = Math.round(H * scale);
+  draw();
+}
+const ov = document.createElement("canvas"); ov.width = W; ov.height = H; const octx = ov.getContext("2d");
+function draw() {
+  if (!lab) return;
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(img, 0, 0, cv.width, cv.height);
+  if (!hide) {
+    const a = document.getElementById("alpha").value / 100;
+    const id = octx.createImageData(W, H), d = id.data;
+    for (let i = 0; i < W * H; i++) {
+      const c = COL[lab[i]]; d[4 * i] = c[0]; d[4 * i + 1] = c[1]; d[4 * i + 2] = c[2];
+      d[4 * i + 3] = lab[i] === 0 ? 255 * a * 0.6 : 255 * a;
+    }
+    octx.putImageData(id, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(ov, 0, 0, cv.width, cv.height);
+  }
+  if (poly.length) {
+    ctx.strokeStyle = "rgb(" + COL[cls] + ")"; ctx.lineWidth = 2; ctx.beginPath();
+    poly.forEach((p, i) => i ? ctx.lineTo(p[0] * scale, p[1] * scale) : ctx.moveTo(p[0] * scale, p[1] * scale));
+    ctx.stroke(); poly.forEach(p => { ctx.fillStyle = "#fff"; ctx.fillRect(p[0] * scale - 3, p[1] * scale - 3, 6, 6); });
+  }
+}
+function renderList() {
+  const done = list.filter(e => e.done).length, tdone = list.filter(e => e.done && e.split === "test").length, tn = list.filter(e => e.split === "test").length;
+  document.getElementById("prog").textContent = `เสร็จ ${done}/${list.length} ภาพ (ชุดทดสอบ ${tdone}/${tn})`;
+  document.querySelector("#bar div").style.width = (100 * done / list.length) + "%";
+  const L = document.getElementById("list"); L.innerHTML = "";
+  list.forEach((e, i) => {
+    const d = document.createElement("div"); d.className = "it" + (i === cur ? " cur" : "");
+    const flag = e.done ? '<span class="ok">✓</span> ' : (e.note ? (e.ok ? '<span title="Claude: น่าจะถูก">○</span> ' : '<span title="ต้องแก้" style="color:#e66">⚠</span> ') : '');
+    d.innerHTML = `<span>${flag}${e.clip.slice(4)} · ${e.t.toFixed(1)} s</span><span class="tag ${e.split}">${e.split === "test" ? "ทดสอบ" : "train"}</span>`;
+    d.onclick = () => go(i); L.appendChild(d);
+    if (i === cur) setTimeout(() => d.scrollIntoView({ block: "nearest" }), 0);
+  });
+}
+async function load(i) {
+  cur = i; const e = list[i]; undo = []; dirty = false; poly = [];
+  img = new Image(); img.src = "/image/" + e.stem + "?" + Date.now();
+  await img.decode();
+  lab = await inflate(await (await fetch("/label/" + e.stem)).text());
+  const src = e.pre === "prelabels_v2" ? "ป้ายจากโมเดลใหม่" : "ป้ายจากโมเดลเดิม";
+  const note = e.note ? (e.ok ? " · Claude ดูแล้ว: น่าจะถูก ตรวจแล้วกดบันทึกได้ (" + e.note + ")" : " · ⚠ ต้องแก้: " + e.note) : "";
+  msg(e.done ? "แก้ไขแล้ว (ป้ายของคุณ)" : src + ": ระบายแก้จุดที่ผิด" + note);
+  renderList(); draw();
+}
+async function save() {
+  const e = list[cur];
+  const r = await fetch("/api/save/" + e.stem, { method: "POST", body: await deflate(lab) });
+  if (r.ok) { e.done = true; dirty = false; msg("บันทึกแล้ว"); renderList(); } else msg("บันทึกไม่สำเร็จ: " + r.status);
+}
+async function go(i) { if (dirty) await save(); if (i >= 0 && i < list.length) await load(i); }
+function push() { undo.push(lab.slice()); if (undo.length > 30) undo.shift(); dirty = true; }
+
+function pos(ev) { const r = cv.getBoundingClientRect(); return [(ev.clientX - r.left) / scale, (ev.clientY - r.top) / scale]; }
+function dab(x, y) {
+  const r = document.getElementById("size").value / 2;
+  const x0 = Math.max(0, Math.floor(x - r)), x1 = Math.min(W - 1, Math.ceil(x + r));
+  const y0 = Math.max(0, Math.floor(y - r)), y1 = Math.min(H - 1, Math.ceil(y + r));
+  for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++)
+    if ((xx + 0.5 - x) ** 2 + (yy + 0.5 - y) ** 2 <= r * r) lab[yy * W + xx] = cls;
+}
+function stroke(a, b) {
+  const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2));
+  for (let k = 0; k <= n; k++) dab(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n);
+}
+function fillPoly() {
+  if (poly.length < 3) { poly = []; draw(); return; }
+  push();
+  const m = document.createElement("canvas"); m.width = W; m.height = H; const mc = m.getContext("2d");
+  mc.fillStyle = "#fff"; mc.beginPath(); poly.forEach((p, i) => i ? mc.lineTo(p[0], p[1]) : mc.moveTo(p[0], p[1])); mc.closePath(); mc.fill();
+  const d = mc.getImageData(0, 0, W, H).data;
+  for (let i = 0; i < W * H; i++) if (d[4 * i + 3] > 127) lab[i] = cls;
+  poly = []; draw();
+}
+cv.addEventListener("mousedown", ev => {
+  const p = pos(ev);
+  if (tool === "brush") { push(); drawing = true; last = p; dab(p[0], p[1]); draw(); }
+  else { poly.push(p); draw(); }
+});
+cv.addEventListener("mousemove", ev => { if (drawing) { const p = pos(ev); stroke(last, p); last = p; draw(); } });
+window.addEventListener("mouseup", () => { drawing = false; });
+cv.addEventListener("dblclick", () => { if (tool === "poly") { poly.pop(); fillPoly(); } });
+
+function setCls(c) { cls = c; document.querySelectorAll("[data-c]").forEach(b => b.classList.toggle("on", +b.dataset.c === c)); draw(); }
+function setTool(t) { tool = t; poly = []; document.getElementById("tBrush").classList.toggle("on", t === "brush"); document.getElementById("tPoly").classList.toggle("on", t === "poly"); draw(); }
+document.querySelectorAll("[data-c]").forEach(b => b.onclick = () => setCls(+b.dataset.c));
+document.getElementById("tBrush").onclick = () => setTool("brush");
+document.getElementById("tPoly").onclick = () => setTool("poly");
+document.getElementById("undo").onclick = () => { if (undo.length) { lab = undo.pop(); dirty = true; draw(); } };
+document.getElementById("revert").onclick = async () => { await fetch("/api/reset/" + list[cur].stem, { method: "POST" }); list[cur].done = false; await load(cur); };
+document.getElementById("save").onclick = save;
+document.getElementById("next").onclick = async () => { await save(); go(cur + 1); };
+document.getElementById("prev").onclick = () => go(cur - 1);
+document.getElementById("alpha").oninput = draw;
+window.addEventListener("keydown", async ev => {
+  if (ev.target.tagName === "INPUT") return;
+  const k = ev.key.toLowerCase();
+  if ((ev.ctrlKey || ev.metaKey) && k === "z") { ev.preventDefault(); document.getElementById("undo").click(); return; }
+  if (k === "1") setCls(1); else if (k === "2") setCls(2); else if (k === "3") setCls(0);
+  else if (k === "b") setTool("brush"); else if (k === "p") setTool("poly");
+  else if (k === "enter") fillPoly(); else if (k === "escape") { poly = []; draw(); }
+  else if (k === "backspace") { poly.pop(); draw(); }
+  else if (k === "[") { const s = document.getElementById("size"); s.value = +s.value - 3; }
+  else if (k === "]") { const s = document.getElementById("size"); s.value = +s.value + 3; }
+  else if (k === "h") { hide = true; draw(); }
+  else if (k === "s") { ev.preventDefault(); save(); }
+  else if (k === "d" || k === "arrowright") { await save(); go(cur + 1); }
+  else if (k === "a" || k === "arrowleft") go(cur - 1);
+});
+window.addEventListener("keyup", ev => { if (ev.key.toLowerCase() === "h") { hide = false; draw(); } });
+window.addEventListener("resize", fit);
+window.addEventListener("beforeunload", ev => { if (dirty) { ev.preventDefault(); ev.returnValue = ""; } });
+(async () => {
+  list = await (await fetch("/api/list")).json();
+  const first = list.findIndex(e => !e.done);
+  await load(first < 0 ? 0 : first); fit();
+})();
+</script>
+</body>
+</html>

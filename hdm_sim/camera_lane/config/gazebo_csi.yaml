@@ -1,0 +1,10 @@
+# Wide CSI camera on the Gazebo robot (hospital_world.py --csi): Camera Module 3 Wide class
+image_width: 640
+image_height: 360
+hfov_deg: 102.0
+height: 0.8        # lens above the floor (m)
+pitch_deg: 15.0    # down
+roll_deg: 0.0
+cam_x: 0.3         # ahead of the robot base (m)
+frame_x: 0.2       # node sensor frame (LiDAR mount in params)
+frame_z: 0.45

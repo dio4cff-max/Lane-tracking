@@ -1,0 +1,13 @@
+# Site overrides for the hospital covered walkway (4 lanes: pedestrian 1.0 | cart 1.5 | cart 1.5 | pedestrian 1.0).
+# Use together with the defaults: hdm_node -p config_file:=.../hospital.yaml
+lane:
+  side: left
+  alpha: 0.35        # 1.75 m from the left edge of a 5 m walkway = centre of the left cart lane
+  c_max: 2.0
+corridor:
+  base_length: 7.0   # wide walkway: the far side of a cross walkway must come into view
+  max_length: 9.0
+junction:
+  min_width: 2.0     # a 5 m cross walkway behind a rounded curb shows as a 2.6-3.6 m gap in the edge
+  prior_window: 2.5  # map prior: accept openings within ±2.5 m of the mapped cross walkway
+route: "left@1:17.1;right@1:30.5;left@1:42.5;left@1:115.9;right@1:81.1;left@1:49.3"

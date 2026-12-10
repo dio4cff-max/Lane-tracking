@@ -1,0 +1,14 @@
+# The real robot, measured (copy to robot.yaml and fill in; make_params.py merges it over
+# hdm.yaml defaults + hospital.yaml). Values marked MEASURE must come from the robot, not a guess.
+robot:
+  width: 0.60          # MEASURE: widest point incl. bumpers / wheels (m)
+  length: 0.80         # MEASURE
+  height: 0.90         # MEASURE: highest point (LiDAR mast included)
+  max_speed: 0.4       # first tests: walking pace or below; the gate caps again (--max-speed)
+  max_accel: 0.3
+  max_decel: 0.6
+  emergency_decel: 1.5 # MEASURE: hard stop the base can actually do on this floor
+  max_yaw_rate: 0.6
+  max_yaw_accel: 2.0
+  max_lat_accel: 0.4
+# mount: comes from calibrate_mount.py (--yaml) -> MOUNT_YAML; x from a tape measure (--mount-x)
