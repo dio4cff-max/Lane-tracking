@@ -24,6 +24,7 @@ Safety features built in:
 - [media/4_sim_out_of_lane_clips.mp4](media/4_sim_out_of_lane_clips.mp4): the moments in two Gazebo runs when the lane monitor reported near boundary, out of lane or wrong lane (mostly in turns).
 - [media/5_failed_worlds.png](media/5_failed_worlds.png): the 17 failed worlds of the full method in the randomized simulator (6 off route, 11 stuck), each zoomed on where it failed.
 - [media/6_collisions_non_yielding.png](media/6_collisions_non_yielding.png): the 11 collisions with people who never stop or step aside.
+- [media/7_sim_collision_camera_and_lidar.mp4](media/7_sim_collision_camera_and_lidar.mp4): a person who never stops or steps aside walks into the robot (medium robot, straight after turn 3). Camera and LiDAR side by side; the robot slows from 0.75 to 0.40 m/s and starts to steer around, but contact still happens.
 
 All of these are simulated. Videos from the real site are not published.
 
