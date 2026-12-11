@@ -15,6 +15,14 @@ Safety features built in:
 - **Rain/dust filtering.**
 - A **watchdog** that stops the robot if scans stop arriving.
 
+## Simulation videos (Gazebo)
+
+- [media/1_sim_lidar_pointcloud.mp4](media/1_sim_lidar_pointcloud.mp4): the 3D LiDAR point clouds the node receives (cart robot, round trip). Grey = floor, orange = curbs and low obstacles, blue/purple = pillars, roof and people.
+- [media/2_sim_camera_lane_monitor.mp4](media/2_sim_camera_lane_monitor.mp4): the forward camera through the lane monitor (CNN paint in orange, tracked lines in yellow, walkway edges in red/cyan, robot width in white, lane state top left).
+- [media/3_sim_camera_and_lidar.mp4](media/3_sim_camera_and_lidar.mp4): camera and LiDAR recorded at the same time, side by side (medium robot).
+
+All three are simulated. Videos from the real site are not published.
+
 ## Layout
 
 ```
