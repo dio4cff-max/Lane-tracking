@@ -25,6 +25,7 @@ Safety features built in:
 - [media/5_failed_worlds.png](media/5_failed_worlds.png): the 17 failed worlds of the full method in the randomized simulator (6 off route, 11 stuck), each zoomed on where it failed.
 - [media/6_collisions_non_yielding.png](media/6_collisions_non_yielding.png): the 11 collisions with people who never stop or step aside.
 - [media/7_sim_collision_camera_and_lidar.mp4](media/7_sim_collision_camera_and_lidar.mp4): a person who never stops or steps aside walks into the robot (medium robot, straight after turn 3). Camera and LiDAR side by side; the robot slows from 0.75 to 0.40 m/s and starts to steer around, but contact still happens.
+- [media/8_sim_passing_person_camera_and_lidar.mp4](media/8_sim_passing_person_camera_and_lidar.mp4): the robot passes a person standing in its lane (medium robot, straight after turn 3). It slows to 0.38 m/s, moves about 1 m into the next lane, passes and returns, with no contact. The camera monitor reports near boundary and out of lane while it is beside the person, as it should.
 
 All of these are simulated. Videos from the real site are not published.
 
