@@ -9,4 +9,5 @@ runs/*
 !runs/rl_turn/
 !runs/dr5/
 !runs/dr6/
+!runs/cr_tune/
 !runs/mount_rust/

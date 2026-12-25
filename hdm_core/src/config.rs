@@ -426,11 +426,15 @@ pub struct TwoPointP {
     pub k_i: f32,
     /// Ablation: steer with pure pursuit to the far point instead (ω = v·2y/(x²+y²)).
     pub pure_pursuit: bool,
+    /// Pure pursuit only: look-ahead distance (m); 0 = the far point (`lane.far`).
+    pub pp_look: f32,
+    /// Pure pursuit only: gain on the curvature.
+    pub pp_gain: f32,
 }
 
 impl Default for TwoPointP {
     fn default() -> Self {
-        Self { k_far: 2.0, k_near: 1.0, k_i: 1.6, pure_pursuit: false }
+        Self { k_far: 2.0, k_near: 1.0, k_i: 1.6, pure_pursuit: false, pp_look: 0.0, pp_gain: 1.0 }
     }
 }
 

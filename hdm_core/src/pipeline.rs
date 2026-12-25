@@ -1075,7 +1075,13 @@ impl Hdm {
                 let (xf, yf) = pose.to_local(fw.0, fw.1);
                 let w_max = p.robot.max_yaw_rate.min(p.robot.max_lat_accel / self.v.max(0.1));
                 wt = if p.two_point.pure_pursuit {
-                    pure_pursuit(self.v, xf, yf, w_max)
+                    let (x, y) = if p.two_point.pp_look > 0.0 {
+                        let q = pl.ahead(p.two_point.pp_look);
+                        pose.to_local(q.0, q.1)
+                    } else {
+                        (xf, yf)
+                    };
+                    pure_pursuit(self.v, x, y, w_max, p.two_point.pp_gain)
                 } else {
                     self.two_point.step(yn.atan2(xn.max(0.2)), yf.atan2(xf.max(0.5)), dt, &p.two_point, w_max, p.robot.max_yaw_accel)
                 };
@@ -1106,7 +1112,14 @@ impl Hdm {
                     // Comfortable lateral acceleration caps the yaw rate: |ω| ≤ a_lat / v.
                     let w_max = p.robot.max_yaw_rate.min(p.robot.max_lat_accel / self.v.max(0.1));
                     wt = if p.two_point.pure_pursuit {
-                        pure_pursuit(self.v, xf, yf, w_max)
+                        let (x, y) = if p.two_point.pp_look > 0.0 {
+                            // point at pp_look on the straight line through the near and far points
+                            let t = (p.two_point.pp_look - p.lane.near) / (p.lane.far - p.lane.near).max(0.1);
+                            (xn + t * (xf - xn), yn + t * (yf - yn))
+                        } else {
+                            (xf, yf)
+                        };
+                        pure_pursuit(self.v, x, y, w_max, p.two_point.pp_gain)
                     } else {
                         self.two_point.step(thn, thf, dt, &p.two_point, w_max, p.robot.max_yaw_accel)
                     };
@@ -1298,7 +1311,7 @@ impl Hdm {
 }
 
 /// Ablation baseline for two-point steering: pure pursuit to the far point.
-fn pure_pursuit(v: f32, x: f32, y: f32, w_max: f32) -> f32 {
+fn pure_pursuit(v: f32, x: f32, y: f32, w_max: f32, gain: f32) -> f32 {
     let l2 = (x * x + y * y).max(0.25);
-    (v.max(0.1) * 2.0 * y / l2).clamp(-w_max, w_max)
+    (gain * v.max(0.1) * 2.0 * y / l2).clamp(-w_max, w_max)
 }

@@ -406,6 +406,13 @@ fn run_one(site: &Site, path: &Path, lane: &[(f32, f32)], base: &Params, lidar0:
     // seen by the same LiDAR (flat-floor height test) and, after 3 s blocked, move to the
     // other cart lane for 10 m (a stand-in for re-planning around the obstacle).
     let baseline = std::env::var("BASELINE").ok();
+    // Baseline tuning (defaults = the submitted baseline): look-ahead, seconds blocked before
+    // passing, passing length, half-tube margin, stop distance, speed; BL_TOGGLE=1 also allows
+    // changing back when the other lane is blocked during a pass.
+    let blv = |k: &str, d: f32| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
+    let (bl_look, bl_wait, bl_len) = (blv("BL_LOOK", 1.5), blv("BL_WAIT", 3.0), blv("BL_LEN", 10.0));
+    let (bl_margin, bl_stop, bl_v) = (blv("BL_MARGIN", 0.15), blv("BL_STOP", 0.8), blv("BL_V", 0.8));
+    let bl_toggle = blv("BL_TOGGLE", 0.0) > 0.5;
     let (mut s_est, mut detour_until, mut blocked_t) = (0.0f32, -1.0f32, 0.0f32);
     let mut bl_pts: Vec<(f32, f32)> = Vec::new();
     let mut loc_err = (0.0f32, 0.0f32, 0.0f32);
@@ -587,7 +594,13 @@ fn run_one(site: &Site, path: &Path, lane: &[(f32, f32)], base: &Params, lidar0:
                     }
                 }
             }
-            let e = lane.iter().map(|l| (l.0 - pose.x).hypot(l.1 - pose.y)).fold(f32::INFINITY, f32::min);
+            // distance to the lane line itself (point to segment), not to its nearest 0.25 m sample
+            let e = lane.windows(2).map(|w| {
+                let ((ax, ay), (bx, by)) = (w[0], w[1]);
+                let (ex, ey) = (bx - ax, by - ay);
+                let t = (((pose.x - ax) * ex + (pose.y - ay) * ey) / (ex * ex + ey * ey).max(1e-9)).clamp(0.0, 1.0);
+                (ax + t * ex - pose.x).hypot(ay + t * ey - pose.y)
+            }).fold(f32::INFINITY, f32::min);
             lane_err.push(e);
             if lane_log {
                 let (s_t, d_t, yaw_t) = path.project(pose.x, pose.y);
@@ -635,7 +648,7 @@ fn run_one(site: &Site, path: &Path, lane: &[(f32, f32)], base: &Params, lidar0:
             if s_est >= goal_s {
                 hdm_core::Cmd { v: 0.0, w: 0.0 }
             } else {
-                let look = 1.5;
+                let look = bl_look;
                 let tgt = path.at(s_est + look, off);
                 let (lx, ly) = est.to_local(tgt.0, tgt.1);
                 let l2 = (lx * lx + ly * ly).max(0.25);
@@ -643,17 +656,20 @@ fn run_one(site: &Site, path: &Path, lane: &[(f32, f32)], base: &Params, lidar0:
                 // nearest obstacle along the arc the robot is about to drive
                 let bl_d = bl_pts
                     .iter()
-                    .filter(|q| (q.1 - 0.5 * kappa * q.0 * q.0).abs() < 0.5 * rw + 0.15)
+                    .filter(|q| (q.1 - 0.5 * kappa * q.0 * q.0).abs() < 0.5 * rw + bl_margin)
                     .map(|q| q.0 - 0.5 * rl)
                     .fold(f32::INFINITY, f32::min);
-                let mut vc = 0.8f32.min((0.5 / kappa.abs().max(1e-3)).sqrt());
+                let mut vc = bl_v.min((0.5 / kappa.abs().max(1e-3)).sqrt());
                 if bl_d.is_finite() {
-                    vc = vc.min((2.0 * 0.6 * (bl_d - 0.8).max(0.0)).sqrt());
+                    vc = vc.min((2.0 * 0.6 * (bl_d - bl_stop).max(0.0)).sqrt());
                 }
                 let blocked = vc < 0.05 && bl_d < 2.0;
                 blocked_t = if blocked { blocked_t + dt } else { 0.0 };
-                if blocked_t > 3.0 && s_est >= detour_until {
-                    detour_until = s_est + 10.0;
+                if blocked_t > bl_wait && s_est >= detour_until {
+                    detour_until = s_est + bl_len;
+                    blocked_t = 0.0;
+                } else if bl_toggle && blocked_t > bl_wait {
+                    detour_until = -1.0;
                     blocked_t = 0.0;
                 }
                 if vc < 0.05 {
