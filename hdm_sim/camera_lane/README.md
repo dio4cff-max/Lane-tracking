@@ -53,7 +53,7 @@ IMG_0607 (ทางขาไป เส้นประทางขวา ขอ�
 **วิดีโอ overlay ทั้งคลิป:** `render_monitor_video.py CLIP.MOV RUN/IMG_xxxx.csv OUT.mp4` (อ่านเฟรมด้วย ffmpeg ที่ 5 fps 960×540 = เฟรมเดียวกับที่ตัวเฝ้าเลนเห็น เฟรม k = แถว k ของ CSV; วาดแบบเดียวกับภาพนิ่ง + ป้ายสถานะมุมซ้ายบน + แถบสถานะตลอดคลิปด้านล่าง: เขียว in_lane, ส้ม near_boundary, แดง out_of_lane, ม่วง wrong_lane, เทา no_lane, ขีดขาวด้านบนแถบ = ช่วงที่รถอยู่บนเส้นจริง, เส้นขาวตั้ง = ตำแหน่งปัจจุบัน; เบลอส่วนเหนือพื้น) ไฟล์อยู่ที่ `runs/monitor_clips/video_v6c/` (5 fps = เวลาจริง, H.264): `IMG_0596_overlay.mp4` (2:11), `IMG_0602_overlay.mp4` (0:17), `IMG_0606_overlay.mp4` (4:58), `IMG_0607_overlay.mp4` (1:45) และรวมทุกคลิป `all_clips_overlay.mp4` (9:11, 129 MB) — **ใช้ในเครื่องเท่านั้น**
 
 ```bash
-C="../../../Data hospital -20261207T035022Z-1-001/Data hospital Day"
+C="../../data/site_video"   # folder with the clips (not published)
 for c in IMG_0596 IMG_0602 IMG_0606 IMG_0607; do
   python3 render_monitor_video.py "$C/$c.MOV" ../runs/monitor_clips/v6c_pts/$c.csv ../runs/monitor_clips/video_v6c/${c}_overlay.mp4
 done

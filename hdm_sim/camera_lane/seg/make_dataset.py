@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pick frames from the hospital clips and pre-label them with the current (colour-rule) model.
 
-    make_dataset.py --out ../../../data/seg_dataset [--every 3.5]
+    make_dataset.py --clips DIR --out ../../../data/seg_dataset [--every 3.5]
 
 Writes OUT/images/<clip>_<t>.png (640x360), OUT/prelabels/<same>.png (class ids: 0 other,
 1 walkway, 2 yellow line) and OUT/index.json (clip, time, split). Split is by 30 s blocks of each
@@ -15,7 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import lanecam as LC  # noqa: E402
 
-CLIPS = "/home/dio/Downloads/Lane AMR track/Data hospital -20261207T035022Z-1-001/Data hospital Day"
+CLIPS = os.environ.get("CLIPS_DIR", os.path.join(HERE, "../../../data/site_video"))   # not published
 NAMES = ["IMG_0596", "IMG_0602", "IMG_0606", "IMG_0607"]
 W, H = 640, 360
 
@@ -23,6 +23,7 @@ W, H = 640, 360
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(HERE, "../../../data/seg_dataset"))
+    ap.add_argument("--clips", default=CLIPS, help="folder with the IMG_*.MOV clips (or set CLIPS_DIR)")
     ap.add_argument("--every", type=float, default=3.5, help="seconds between picked frames")
     ap.add_argument("--config", default=os.path.join(HERE, "../config/iphone15_ultrawide.yaml"))
     a = ap.parse_args()
@@ -31,7 +32,9 @@ def main():
     index = []
     rng = np.random.default_rng(7)
     for name in NAMES:
-        cap = cv2.VideoCapture(os.path.join(CLIPS, name + ".MOV"))
+        cap = cv2.VideoCapture(os.path.join(a.clips, name + ".MOV"))
+        if not cap.isOpened():
+            sys.exit(f"cannot open {name}.MOV in {a.clips} (use --clips)")
         fps = cap.get(cv2.CAP_PROP_FPS)
         n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
         W0, H0 = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))

@@ -15,6 +15,13 @@ def lane_of(world):
     T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]
     return P + world["lane_offset"] * np.c_[-T[:, 1], T[:, 0]]
 
+def seg_dist(L, x, y):
+    """Distance from (x, y) to the polyline L (point to segment, not to the nearest vertex)."""
+    A, B = L[:-1], L[1:]
+    E = B - A
+    t = np.clip(((x - A[:, 0]) * E[:, 0] + (y - A[:, 1]) * E[:, 1]) / np.maximum((E ** 2).sum(1), 1e-12), 0, 1)
+    return float(np.min(np.hypot(A[:, 0] + t * E[:, 0] - x, A[:, 1] + t * E[:, 1] - y)))
+
 for run in sys.argv[1:]:
     w = json.load(open(f"{run}/world.json"))
     if "centerline" not in w:   # older runs: same site, take the route geometry from a current world.json
@@ -25,8 +32,8 @@ for run in sys.argv[1:]:
         print(f"{run}: no ground truth"); continue
     G = np.array([[float(r["t"]), float(r["gx"]), float(r["gy"])] for r in rows])
     L = lane_of(w)
-    # lateral distance to the lane polyline (nearest sample, 0.1 m spacing)
-    lat = np.array([np.min(np.hypot(L[:, 0] - x, L[:, 1] - y)) for _, x, y in G[::5]])
+    # lateral distance to the lane polyline itself (point to segment)
+    lat = np.array([seg_dist(L, x, y) for _, x, y in G[::5]])
     people = [(b["cx"], b["cy"]) for b in w["boxes"] if b["k"] == "person"]
     near_p = min((math.hypot(x - px, y - py) - 0.25 for _, x, y in G for px, py in people), default=float("inf"))
     goal = w["goal"]

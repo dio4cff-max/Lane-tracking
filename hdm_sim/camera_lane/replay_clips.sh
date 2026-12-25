@@ -7,7 +7,7 @@
 set -eo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; WS="$HERE/../.."
 OUT="$1"; OFF="$2"; MODEL="${3:-$HERE/../runs/seg_cnn_full/seg_model.bin}"; MON="${4:-$HERE/config/lane_monitor_hospital.yaml}"
-CLIPS="${CLIPS_DIR:-$WS/../Data hospital -20261207T035022Z-1-001/Data hospital Day}"
+CLIPS="${CLIPS_DIR:-$WS/data/site_video}"
 CAM="$HERE/config/iphone15_ultrawide.yaml"
 source /opt/ros/jazzy/setup.bash
 export ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-57}" ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST

@@ -93,7 +93,9 @@ def lateral_error(r, lane):
         k = np.argmin(np.hypot(c[:, 0] - x, c[:, 1] - y))
         same = tang[k, 0] * math.cos(yaw) + tang[k, 1] * math.sin(yaw) >= 0
         ln = lane if same else back
-        d[i] = np.min(np.hypot(ln[:, 0] - x, ln[:, 1] - y))
+        A, E = ln[:-1], np.diff(ln, axis=0)   # point to segment, not to the nearest vertex
+        t = np.clip(((x - A[:, 0]) * E[:, 0] + (y - A[:, 1]) * E[:, 1]) / np.maximum((E ** 2).sum(1), 1e-12), 0, 1)
+        d[i] = np.min(np.hypot(A[:, 0] + t * E[:, 0] - x, A[:, 1] + t * E[:, 1] - y))
     return d
 
 
