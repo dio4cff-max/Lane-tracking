@@ -50,7 +50,13 @@ def evaluate(csv_path, boxes, L, W):
         near = [boxes[j] for j in np.nonzero(np.hypot(centres[:, 0] - x[i], centres[:, 1] - y[i]) < 25)[0]]
         clear.append(min((box_dist(px, py, b) for b in near for px, py in footprint(x[i], y[i], yaw[i], L, W)), default=99))
     lane = H.offset(H.route_centerline(), H.ROBOT_LANE_OFFSET)
-    err = np.array([np.min(np.hypot(lane[:, 0] - a, lane[:, 1] - b)) for a, b in zip(x, y)])
+    A, E = lane[:-1], np.diff(lane, axis=0)   # point to segment, not to the nearest vertex
+    EE = np.maximum((E ** 2).sum(1), 1e-12)
+    err = []
+    for a, b in zip(x, y):
+        k = np.clip(((a - A[:, 0]) * E[:, 0] + (b - A[:, 1]) * E[:, 1]) / EE, 0, 1)
+        err.append(np.min(np.hypot(A[:, 0] + k * E[:, 0] - a, A[:, 1] + k * E[:, 1] - b)))
+    err = np.array(err)
     goal = H.to_m(H.ROUTE_PX)[-1]
     finished = abs(x[-1] - goal[0]) < 2.0 and y[-1] > goal[1] - 3.0
     people = []

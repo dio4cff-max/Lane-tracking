@@ -1,9 +1,11 @@
 # hdm — Human-like Driving Model node (ROS 2 + Rust + 3D LiDAR)
 
-A ROS 2 node that drives an AMR along paths between hospital buildings **with no floor lines**, the way a person drives on an unmarked road:
+A ROS 2 node that drives an AMR in one lane of the covered walkways between hospital buildings, without a metric map. The 3D LiDAR drives; a camera watches the painted lane and can push the robot back when it drifts. This is the code for the paper "LiDAR Drives, a Camera Watches the Lane: Map-Light Lane Keeping for Hospital Delivery Robots on Covered Walkways" (ICAIIC 2027). To rerun its simulations, see [REPRODUCE.md](REPRODUCE.md); for the camera, see [hdm_sim/camera_lane](hdm_sim/camera_lane/README.md).
+
+The LiDAR node does not use the floor paint. It drives the way a person drives on an unmarked road:
 
 1. **Look only at what matters for driving.** An attention corridor ahead whose length grows with speed (L = v·T + d₀), plus a height band measured from the *local* ground, so ramps work.
-2. **Read the path edges itself.** It finds the left and right edges (building wall, curb), measures the width w, and drives at **the centre of the kept half**: `y_ref = kept edge − clamp(α·w, c_min, c_max)` with α = 0.25. Paths that are wider on one side are handled automatically.
+2. **Read the path edges itself.** It finds the left and right edges (building wall, curb), measures the width w, and drives at **the centre of the kept half**: `y_ref = kept edge − clamp(α·w, c_min, c_max)` with α = 0.25 by default (`hdm.yaml`) and α = 0.35 on the paper's hospital walkway (`hospital.yaml`). Paths that are wider on one side are handled automatically.
 3. **Decide like a driver.**
    - Steering: two-point model (Salvucci & Gray 2004).
    - Braking: tau, time-to-contact (Lee 1976).
@@ -163,7 +165,7 @@ To follow the robot: right-click the orange robot → **Follow**.
 
 ## Current results (simulation)
 
-`cargo test -p hdm_core --release` passes 19 unit tests and 7 closed-loop scenes (4 m path, keep left, 1 m/s):
+`cargo test -p hdm_core --release` passes 58 unit tests and 8 closed-loop scenes; seven of them (4 m path, keep left, 1 m/s):
 
 | Scene | Result |
 |---|---|
@@ -186,3 +188,7 @@ The simulated robot follows commands exactly; there is no slip, latency or senso
 - **Turning at an opening is a fixed-radius manoeuvre**, not a planned path.
 - **Gains are not tuned on a real robot:** two-point gains, tau, DRF. Tune them with SafeOpt, or learn them from human drivers with IRL (R1).
 - **Not a certified safety system.** The robot still needs a hardware e-stop and safety-rated sensors to run near patients.
+
+## Licence
+
+Apache-2.0, see [LICENSE](LICENSE).
