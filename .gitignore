@@ -6,4 +6,6 @@ __pycache__/
 *.MOV
 *.mov
 *.mp4
+# the only exception: the simulated (Gazebo) videos linked from the README
+!media/*_sim_*.mp4
 data/
